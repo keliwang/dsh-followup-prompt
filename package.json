@@ -1,6 +1,6 @@
 {
   "name": "dsh-followup-prompt",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Followup Prompt for DeepSeek Harness: predicts your next message after each completed turn and offers it as an editable draft (Tab to accept, never auto-send).",
   "keywords": [
     "dsh-plugin",
@@ -44,7 +44,7 @@
     "test": "node --test \"verify/*.test.mjs\"",
     "pack:dry": "pnpm pack --dry-run",
     "links": "node scripts/link-dev-deps.mjs",
-    "deps:ci": "npm install --no-save --no-audit --no-fund @deepseek-ai/schemastery@3 @deepseek-ai/dsh-llm@0.2.1-rc.2",
+    "deps:ci": "npm install --no-save --no-audit --no-fund @deepseek-ai/schemastery@3.21.0 @deepseek-ai/dsh-llm@0.4.0-rc.1",
     "prepublishOnly": "npm test"
   },
   "peerDependencies": {
@@ -60,7 +60,7 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.1-rc.2 <0.3.0"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
@@ -73,6 +73,7 @@
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives",
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }

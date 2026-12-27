@@ -355,8 +355,8 @@ const fakeCtx = {
         }
       },
       remote: {
-        session: {
-          modelCatalog: (...args) => modelCatalogHandler(...args),
+        models: {
+          catalog: (...args) => modelCatalogHandler(...args),
         },
       },
     }
@@ -426,8 +426,22 @@ test('the plugin settings page registers under the bundle row key', () => {
   assert.equal(typeof component, 'function')
 })
 
+test('the settings face reads the model catalog through the models Remote namespace', async () => {
+  const catalog = {
+    groups: [{ id: 'deepseek-account', name: 'DeepSeek Account', models: [{ id: 'deepseek-flash', name: 'DeepSeek Flash' }] }],
+  }
+  let calls = 0
+  modelCatalogHandler = async () => {
+    calls += 1
+    return { ok: true, value: catalog }
+  }
+  const face = registrations[1].options.inject()
+  assert.deepEqual(await face.loadModelCatalog(), catalog)
+  assert.equal(calls, 1)
+})
+
 test('apply side effects ride ctx.effect lifetimes', () => {
-  assert.deepEqual(clientInjections, [['remote', 'remote.session']], 'model catalog rides an optional Remote injection')
+  assert.deepEqual(clientInjections, [['remote', 'remote:models']], 'model catalog rides an optional Remote injection')
   assert.ok(effects.length >= 4)
   assert.ok(effects.some(entry => typeof entry.label === 'string' && entry.label.includes(': dictionaries')))
   assert.ok(effects.some(entry => typeof entry.label === 'string' && entry.label.includes(': plugin settings page')))

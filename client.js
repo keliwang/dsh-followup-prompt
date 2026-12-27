@@ -1,7 +1,7 @@
 // Browser half: a classic lazy-CJS script (no bundler, no JSX) that renders the prediction
 // as an inline ghost in `conversation.input.overlay` and edits this row's configuration on
 // the Plugins page. It only writes drafts, never submits.
-// The `data-composer-*` attributes it relies on are DSH 0.2.1 implementation details.
+// The `data-composer-*` attributes it relies on are DSH 0.4.0 implementation details.
 window.__ModuleLoader__.load({
   id: 'dsh-followup-prompt',
   factory(require) {
@@ -927,15 +927,16 @@ window.__ModuleLoader__.load({
       const barBridge = { current: null }
 
       /**
-       * Loads the Host's configured model catalog for the settings page. Optional:
-       * a composition without the Remote assembly keeps the plugin running, and
-       * the page then shows that the list is unavailable instead of bare inputs.
+       * Loads the Host's configured model catalog for the settings page through the
+       * models Remote namespace. Optional: a composition without the Remote assembly
+       * keeps the plugin running, and the page then shows that the list is
+       * unavailable instead of bare inputs.
        */
       let loadModelCatalog = null
-      ctx.inject(['remote', 'remote.session'], (remoteCtx) => {
+      ctx.inject(['remote', 'remote:models'], (remoteCtx) => {
         remoteCtx.effect(() => {
           loadModelCatalog = async function modelCatalog() {
-            const response = await remoteCtx.remote.session.modelCatalog()
+            const response = await remoteCtx.remote.models.catalog()
             if (response === null || typeof response !== 'object' || response.ok !== true) {
               throw new Error(response?.error?.message ?? 'model catalog unavailable')
             }

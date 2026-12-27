@@ -30,6 +30,15 @@ test('manifest: exports, files, and dsh entries resolve on disk', () => {
   assert.ok(existsSync(join(root, pkg.dsh.bundle.patch)), 'dsh.bundle.patch is missing')
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-api-remotes'), 'client manifest declares the Remote assembly')
+  assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-primitives'), 'client manifest declares the shared primitives row')
+})
+
+test('manifest: engines.dsh targets the supported DSH 0.4 release line', () => {
+  assert.equal(
+    pkg.engines?.dsh,
+    '^0.4.0-rc.1',
+    'engines.dsh must accept 0.4.0-rc.1 and later 0.4.x releases',
+  )
 })
 
 test('locale: en and zh carry meta.title and meta.description', () => {

@@ -26,7 +26,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `>=0.2.1-rc.2 <0.3.0`（已在 0.2.1-rc.2 上验证），并且至少配置好一个模型。
+需要 DeepSeek Harness `^0.4.0-rc.1`（已在 `0.4.0-rc.1` 上验证），并且至少配置好一个模型。
 
 **Harness Desktop（Windows、macOS）**
 
@@ -38,11 +38,11 @@
 
 **Harness Web（Windows、macOS、Linux）**
 
-需要 Node.js `22.19` 以上和 pnpm。
+需要 Node.js `^24.22.3` 或 `>=26.13.1`，以及 pnpm。
 
 ```sh
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web add dsh-followup-prompt
-npx @deepseek-ai/dsh@0.2.1-rc.2 web
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add dsh-followup-prompt
+npx @deepseek-ai/dsh@0.4.0-rc.1 web
 ```
 
 > [!NOTE]
@@ -141,8 +141,8 @@ Harness 用 pnpm 安装插件，pnpm 默认会暂缓安装刚发布不久的版�
 **Harness Web**：
 
 ```sh
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web add dsh-followup-prompt@latest   # 升级
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web remove dsh-followup-prompt      # 卸载
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add dsh-followup-prompt@latest   # 升级
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web remove dsh-followup-prompt      # 卸载
 ```
 
 完成后刷新页面，必要时重启 Harness。只想暂时停用时，在插件页关掉它的开关。

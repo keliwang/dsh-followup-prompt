@@ -2,7 +2,7 @@
 
 面向维护者，说明插件怎么实现、为什么这样实现、怎么开发和发布。使用说明见 [`README.zh.md`](../README.zh.md)；Host 与浏览器之间的接口契约见 [`protocol.md`](protocol.md)，本文不重复契约细节。
 
-- 版本基线：DSH Desktop **0.2.1-rc.2**（`engines.dsh: >=0.2.1-rc.2 <0.3.0`）
+- 版本基线：DSH Desktop **0.4.0-rc.1**（`engines.dsh: ^0.4.0-rc.1`）
 - 参照功能：Codex Composer Predictions
 
 ## 1. 目标与约束
@@ -40,7 +40,7 @@ Host                                                Client
 | `host/prediction.js` | 构建压缩对话和请求、调用模型、归一化与过滤输出；从不抛错 | `@deepseek-ai/dsh-llm` |
 | `host/session.js` | 会话只读视图：`latestCompletedTurn()`、`isSubagentSession()` | 无 |
 | `host/config.js` | 字段表 `FIELDS` 及由它生成的 schema、`DEFAULTS`、`resolveConfig()` | `@deepseek-ai/schemastery` |
-| `client.js` | 浏览器半边：overlay slot、状态机、ghost 定位、键盘接受、`plugins.row.config` 配置页 | 宿主注入的 React、`@deepseek-ai/dsh-client-ui-primitives`，以及可选的 `remote.session` 模型目录 |
+| `client.js` | 浏览器半边：overlay slot、状态机、ghost 定位、键盘接受、`plugins.row.config` 配置页 | 宿主注入的 React、`@deepseek-ai/dsh-client-ui-primitives`，以及可选的 `remote.models` 模型目录 |
 | `cordis.patch.yml` | 插入 Host Loader row，按顺序重述全部配置默认值 | — |
 
 依赖方向是单向的：`cache.js` 只管调度，生成函数由 `index.js` 注入（闭包里读取当时的配置）；`prediction.js` 不知道缓存和传输的存在。
@@ -141,7 +141,7 @@ v13 修复 v12 的一个漏洞：assistant 推送完代码后说“你那边测�
 
 ### 5.1 模块形态
 
-`client.js` 是经典脚本，通过 `window.__ModuleLoader__.load({ id: 'dsh-followup-prompt', factory })` 注册。没有构建步骤和 JSX，只使用模块表提供的 React 与 baseline 模块 `@deepseek-ai/dsh-client-ui-primitives`（`SettingsForm`/`Switch`/`Tag`/`Button`），`inject: ['slots', 'locale']`。它只按 0.2.1 的真实 API 编写，不为不存在的 API 写兜底分支。`apply` 在 `ctx.effect` 中注册四样东西：词典、document 级键盘守卫、`conversation.input.overlay` slot entry（order 100，排在菜单之后）、`plugins.row.config` slot entry（插件配置页）。
+`client.js` 是经典脚本，通过 `window.__ModuleLoader__.load({ id: 'dsh-followup-prompt', factory })` 注册。没有构建步骤和 JSX，只使用模块表提供的 React 与共享基座模块 `@deepseek-ai/dsh-client-ui-primitives`（`SettingsForm`/`Switch`/`Tag`/`Button`），`inject: ['slots', 'locale']`。它只按 0.4.0 的真实 API 编写，不为不存在的 API 写兜底分支。`apply` 在 `ctx.effect` 中注册四样东西：词典、document 级键盘守卫、`conversation.input.overlay` slot entry（order 100，排在菜单之后）、`plugins.row.config` slot entry（插件配置页）。
 
 所有 RPC 失败（网络错误、非 200、中止、坏 JSON、`ok: false`）都在 `call()` 里折叠成 `null`，组件只需要区分「有预测」和「没有」。
 
@@ -162,7 +162,7 @@ v13 修复 v12 的一个漏洞：assistant 推送完代码后说“你那边测�
 - 整层 pointer-events 穿透，不影响光标和点击。容器是 `role="status" aria-live="polite"`，读屏会播报 ghost 文本。
 - 样式只用 `--dsw-alias-*` 主题 token，深浅色自动适配。
 
-依赖的 DOM 属性（`data-composer-input`、`-card`、`-placeholder`）是 0.2.1 的实现细节，集中定义在 `client.js` 顶部常量中。
+依赖的 DOM 属性（`data-composer-input`、`-card`、`-placeholder`）是 0.4.0 的实现细节，集中定义在 `client.js` 顶部常量中。
 
 ### 5.4 键盘与输入法
 
@@ -184,8 +184,8 @@ Plugins 页的每个 bundle 行有一个可选的配置页插槽：`plugins.row.
 - `view === 'page'` 时 `form.state` 是 Host 的 `ConfigFormSnapshot`：`value`（解析值）、`base`（继承层）、`user`（profile 覆盖层）、`revision`、`writable`；`form.mutate(ops, revision)` 一次性提交带路径的 `set`/`unset` 操作。页面在 `status !== 'ready'`、`form` 缺失或 profile 只读时给出对应提示。
 - 编辑先落在本地草稿：文本字段保留原始文本，开关/枚举保留类型值；**覆盖** 标记取自 `user` 的 key 存在性（暂存的编辑按保存后结果预览），每行可 **重置**（`unset`，回到继承层）。
 - 保存时把草稿解析成一次原子写：整数做范围校验、文本校验长度；模型选择器总是成对写入 `provider`/`model`，有错误时不发请求。保存成功清空草稿，Host 拒绝或网络失败保留草稿并提示。revision 用当前快照的 revision，Host 侧冲突检测与恢复由设置服务负责。
-- 页面帧与确认控件复用 `ui-primitives`（baseline 模块，动态插件可直接 require，无需额外依赖）；行内控件用 `--dsw-alias-*` 主题 token 自绘，和官方配置页的观感一致。
-- `provider` / `model` 不裸填：两行合并成一个模型选择器，选项来自 Host 的 `remote.session.modelCatalog()`（与输入框模型选择器同一份目录）。插件通过可选的 `ctx.inject(['remote', 'remote.session'])` 取得 loader，因此没有 Remote 组装的客户端仍能运行（页面显示列表不可用，而不是退化成文本框）。选择器按 provider 分组、排序与官方选择器一致（account / official 在前），**跟随当前会话** 对应 `provider`/`model` 皆空；当前配置不在目录里时保留为「当前配置」选项，避免静默改道。选中模型时，如果模型的 reasoning 元数据不包含当前 `reasoningEffort`，同一次保存里把它落回 `''`（模型默认），与 DSH 选择器的行为一致。读取失败时给出重试按钮。
+- 页面帧与确认控件复用 `ui-primitives`（共享基座模块，动态插件可直接 require，无需额外 npm 依赖）；行内控件用 `--dsw-alias-*` 主题 token 自绘，和官方配置页的观感一致。
+- `provider` / `model` 不裸填：两行合并成一个模型选择器，选项来自 Host 的 `remote.models.catalog()`（与输入框模型选择器同一份目录）。插件通过可选的 `ctx.inject(['remote', 'remote:models'])` 取得 loader，因此没有 Remote 组装的客户端仍能运行（页面显示列表不可用，而不是退化成文本框）。选择器按 provider 分组、排序与官方选择器一致（account / official 在前），**跟随当前会话** 对应 `provider`/`model` 皆空；当前配置不在目录里时保留为「当前配置」选项，避免静默改道。选中模型时，如果模型的 reasoning 元数据不包含当前 `reasoningEffort`，同一次保存里把它落回 `''`（模型默认），与 DSH 选择器的行为一致。读取失败时给出重试按钮。
 
 ## 6. 关键决策与否决方案
 
@@ -198,10 +198,10 @@ Plugins 页的每个 bundle 行有一个可选的配置页插槽：`plugins.row.
 | 传输 | `/api` 下的 exact Fetch 路由 | 自动继承 `/api` 的鉴权、Origin 校验、body 限制和请求取消 |
 | UI | `conversation.input.overlay` 内联 ghost | 最接近 Codex 的体验；`conversation.input.dock` 上方的建议条留作降级方案 |
 | 配置页 | Plugins 页 `plugins.row.config` + `ui-primitives` 表单帧 | harness 的既定扩展点：bundle 行自己注册页面，Settings 只保留只读清单；Host 侧用 `settings.configure({ auto: false })` 声明自有页面 |
-| 模型选择 | `remote.session.modelCatalog()` + 可选 `ctx.inject` | 与 DSH 自己的模型选择器同源，不需要插件维护 provider/model 表；Remote 不在时降级为不可用提示而不是裸填 |
+| 模型选择 | `remote.models.catalog()` + 可选 `ctx.inject` | 与 DSH 自己的模型选择器同源，不需要插件维护 provider/model 表；Remote 不在时降级为不可用提示而不是裸填 |
 | 存储 | 进程内 `Map<sessionId, Entry>` | 第三方插件不能新增会话事件类型 |
 
-**为什么不 fork**：Codex 用继承式的临时 fork，让预测请求复用父会话前缀又不落盘。DSH 0.2.1 只有持久 fork：子会话会落盘、进会话列表、启动真正的 agent（工具会执行、compaction 会跑），用它做一次性预测会污染会话。
+**为什么不 fork**：Codex 用继承式的临时 fork，让预测请求复用父会话前缀又不落盘。当时的 DSH 0.2.1 只有持久 fork：子会话会落盘、进会话列表、启动真正的 agent（工具会执行、compaction 会跑），用它做一次性预测会污染会话。
 
 **否决的路线**
 
@@ -219,7 +219,7 @@ Plugins 页的每个 bundle 行有一个可选的配置页插槽：`plugins.row.
 
 ### 7.1 打包与依赖
 
-- `package.json`：`exports` 暴露 Host 入口、`./client`、locale 和 icon；`dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明浏览器半边（其中 `inject` 只是包级信息，不决定激活顺序）；`files` 限定发布内容（包含 `docs/protocol.md`，不包含 `design.md`）。
+- `package.json`：`exports` 暴露 Host 入口、`./client`、locale 和 icon；`dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明浏览器半边（其中 `inject` 声明浏览器侧依赖的包行，系统据此让这些包的工厂先到达；`ui-primitives` 等共享基座模块由 `immediately` 行提供）；`files` 限定发布内容（包含 `docs/protocol.md`，不包含 `design.md`）。
 - `@deepseek-ai/dsh-llm` 和 `@deepseek-ai/schemastery` 只声明为可选 peer，不放进 `dependencies`。安装后由 DSH 的 profile 解析层指向正在运行的 dsh 安装闭包（`app.asar/dsh/node_modules`）。
 - **必须用 `.tgz` 或 npm 安装**：目录安装会变成 pnpm 的 `link:`，Node 会按 realpath 从源码目录往上找 `node_modules`，`@deepseek-ai/*` 解析失败。
 
@@ -236,7 +236,7 @@ npm run pack:dry  # 查看打包内容
 
 | 测试文件 | 覆盖 |
 |---|---|
-| `verify/package.test.mjs` | manifest、exports、files 都存在（含中英文 README）；locale、icon；patch 按序重述全部字段且与 `DEFAULTS` 一致；client 的 `CONFIG_FIELDS` 与 Host `FIELDS` 逐项一致、配置页 key 与包名/行 id 一致；`pnpm pack --dry-run` 的内容（没有 pnpm 时跳过） |
+| `verify/package.test.mjs` | manifest、exports、files 都存在（含中英文 README）；`engines.dsh` 针对 0.4 发行线；locale、icon；patch 按序重述全部字段且与 `DEFAULTS` 一致；client 的 `CONFIG_FIELDS` 与 Host `FIELDS` 逐项一致、配置页 key 与包名/行 id 一致；`pnpm pack --dry-run` 的内容（没有 pnpm 时跳过） |
 | `verify/host.test.mjs` | 用桩 `ctx` 驱动真实 Host 模块：入口与 `Config` schema、配置解析；`settings.configure({ auto: false })` 的自有页面声明（可选注入）；压缩对话（每轮一对、丢弃 thinking 和工具内容、注入上下文不切轮、只追加）；请求策略；路由与错误信封；计费次数与缓存；dismiss；并发与 `busy`；中止；`timeoutMs` 和兜底超时；子代理排除；卸载清理 |
 | `verify/client.test.mjs` | 用假 DOM 和假 hook 运行时驱动 `client.js`：模块注册、locale/slot、请求格式与静默失败、状态机、切换会话、Tab 接受（只走 `insertText`，从不 submit）、输入法、草稿与运行中隐藏、缓存复显、Esc 关闭、弹层让出 Tab、主题 token 白名单；配置页的 summary/不可用/只读视图、暂存与保存计划（布尔、文本、枚举、数字范围、provider/model 成对、重置、拒绝保留草稿） |
 
@@ -281,6 +281,17 @@ npm run pack:dry  # 查看打包内容
 | Client slot 注册 | `plugins.row.config` 下 `dsh-followup-prompt#followup-prompt` 仍为 `active` |
 | 待人工确认 | 配置页只剩 5 行（模型、推理强度、maxTokens、timeoutMs、prompt） |
 
+2026-12-27，DSH 0.4.0-rc.1（Node 24.24.0，从已安装的 0.4.0-rc.1 提取 `@deepseek-ai/dsh-llm@0.4.0-rc.1` 与 `@deepseek-ai/schemastery@3.21.0` 及其依赖闭包，本地仓库）：
+
+| 检查 | 结果 |
+|---|---|
+| 兼容性核对 | `engines.dsh` 从 `>=0.2.1-rc.2 <0.3.0` 更新为 `^0.4.0-rc.1`；按升级指南逐项核对 Host 配置 schema/volatile、`session/event` 与 `session/disposed`、Session 的 `deriveMessages`/`requestHeader`/`snapshotEvents`、`ctx.llm.stream` 与 `dsh-llm` 消息/流装配、`connection.fetch.register`、Client 模块注册与共享模块表、React 19、slot 标准 props、`plugins.row.config` 与 `data-composer-*`；需要迁移的接口是模型目录：`remote.session.modelCatalog()`（`remote.session`）→ `remote.models.catalog()`（`remote:models`） |
+| 真实 0.4.0-rc.1 依赖测试 | `node --test 'verify/*.test.mjs'`：**85** 条全部通过（新增 `engines.dsh` 回归断言与模型目录 Remote 迁移测试） |
+| manifest 兼容性 | 用已安装 DSH 的 `evaluatePluginCompatibility` 复核：新 manifest 通过，旧 `>=0.2.1-rc.2 <0.3.0` 仍返回不兼容 |
+| 在线只读 inspection | 客户端 slot 树仍声明 `conversation.input.overlay`（标准 props 含 `useSession`/`useInput`/`inputActions`/`sessionId`）与 `plugins.row.config`（`view`/`form`）；`data-composer-input`/`-card`/`-placeholder` 仍在 0.4.0 的 `InputBar` 中 |
+| 本地安装 | 通过插件管理器移除旧 `0.2.3` 并安装 `0.2.4`（保持版本号）：`application: applied`、无警告；`list_bundles` 为 `enabled: true`/`installed: true` 且无兼容错误，`list_plugins` 的 `include:followup-prompt` 为 `fiberPhase: active`；Host `Config.listConfigs` 返回 `schema`；`conversation.input.overlay` 出现 `followup-prompt`（order 100、active），`plugins.row.config` 出现 `dsh-followup-prompt#followup-prompt`（active） |
+| 待人工确认 | 空输入框 ghost、Tab/Esc、以及配置页的模型下拉与保存在真实窗口中的交互仍需人工确认 |
+
 仍需在页面上人工确认：
 
 1. Tab 与 Lexical、斜杠命令弹层的竞争，以及 `[data-composer-input]` 能否命中；
@@ -291,7 +302,7 @@ npm run pack:dry  # 查看打包内容
 
 ### 7.4 升级回归清单
 
-DSH 升级后逐项核对：slot 名和标准 props；`data-composer-input`/`-placeholder`/`-card` 是否还在；ghost 对齐；`inputActions.captureInsertion`/`insertText` 是否还在；`connection.fetch.register` 的契约；`session.deriveMessages`/`requestHeader`/`snapshotEvents` 的签名。任何一项有变化，先按顺序降级：overlay ghost → `conversation.input.dock` 建议条 → 在插件页关掉插件。
+DSH 升级后逐项核对：slot 名和标准 props；`data-composer-input`/`-placeholder`/`-card` 是否还在；ghost 对齐；`inputActions.captureInsertion`/`insertText` 是否还在；`plugins.row.config` 的 `view`/`form.state` 契约；模型目录 Remote（`remote.models.catalog()` 与 `remote:models` 注入键）；`connection.fetch.register` 的契约；`session.deriveMessages`/`requestHeader`/`snapshotEvents` 的签名。任何一项有变化，先按顺序降级：overlay ghost → `conversation.input.dock` 建议条 → 在插件页关掉插件。
 
 ### 7.5 发布
 
@@ -303,15 +314,15 @@ git push --follow-tags
 
 先 publish 再 push：发布失败时 tag 不会推出去。npm 在本地发布，需要 `npm login` 和 2FA。推送 `v*` tag 会触发 `.github/workflows/release.yml`：校验 tag 与 `package.json` 版本一致 → `npm run deps:ci` + `npm test` → `gh release create`（附上 `npm pack` 产物，自动生成 release notes）；带 `-` 后缀的版本标为 prerelease。
 
-CI 里没有 Harness，`deps:ci` 从 npm 安装 peer。`dsh-llm` 固定为与基线一致的 `0.2.1-rc.2`，因为它的 `latest` dist-tag 是更旧的 `0.0.1-rc.1`，测试会失败。升级基线时要同步修改。
+CI 里没有 Harness，`deps:ci` 从 npm 安装 peer。`dsh-llm` 固定为与基线一致的 `0.4.0-rc.1`，`schemastery` 固定为同一安装包里的 `3.21.0`。升级基线时要同步修改。
 
 ## 8. 风险
 
 | 风险 | 缓解 |
 |---|---|
 | 额外计费 | 插件行开关、按需触发、按回合缓存、并发上限、超时、可改用小模型；README 写明 |
-| Client 依赖 0.2.1 私有 DOM 结构，升级后错位 | 常量集中、失败静默、升级回归清单 |
-| `/api` exact Fetch 路由不是稳定的公开 API | `engines` 锁定 0.2.x；随时可以关闭 |
+| Client 依赖 0.4.0 私有 DOM 结构，升级后错位 | 常量集中、失败静默、升级回归清单 |
+| `/api` exact Fetch 路由不是稳定的公开 API | `engines` 锁定 0.4.x；随时可以关闭 |
 | 压缩对话信息量不足 | 保留双方完整可见文本 |
 | 压缩对话随会话无限增长（不再有轮数上限） | 只保留可见文本，通常远小于原始历史；超出模型上下文时预测静默失败，不影响主对话，需要时再设计上限 |
 | provider 前缀缓存 TTL 太短 | 退化为每次付全价，但压缩对话很小，成本仍然可控 |

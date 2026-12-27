@@ -26,7 +26,7 @@ After each reply, the plugin guesses what you are most likely to say next and sh
 
 ## Installation
 
-Requires DeepSeek Harness `>=0.2.1-rc.2 <0.3.0` (verified on 0.2.1-rc.2) with at least one model configured.
+Requires DeepSeek Harness `^0.4.0-rc.1` (verified on `0.4.0-rc.1`) with at least one model configured.
 
 **Harness Desktop (Windows, macOS)**
 
@@ -38,11 +38,11 @@ If npm is unreachable, step 2 also accepts the full path of a `dsh-followup-prom
 
 **Harness Web (Windows, macOS, Linux)**
 
-Requires Node.js `22.19` or later and pnpm.
+Requires Node.js `^24.22.3` or `>=26.13.1`, and pnpm.
 
 ```sh
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web add dsh-followup-prompt
-npx @deepseek-ai/dsh@0.2.1-rc.2 web
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add dsh-followup-prompt
+npx @deepseek-ai/dsh@0.4.0-rc.1 web
 ```
 
 > [!NOTE]
@@ -141,8 +141,8 @@ Harness installs plugins with pnpm, which by default holds back versions publish
 **Harness Web**:
 
 ```sh
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web add dsh-followup-prompt@latest   # upgrade
-npx @deepseek-ai/dsh@0.2.1-rc.2 plugin --profile web remove dsh-followup-prompt      # uninstall
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add dsh-followup-prompt@latest   # upgrade
+npx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web remove dsh-followup-prompt      # uninstall
 ```
 
 Reload the page afterwards, and restart Harness if needed. To pause the plugin temporarily, switch it off on the Plugins page.

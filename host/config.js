@@ -1,4 +1,4 @@
-// Every field is volatile: 0.2.1 replaces values with live `{ get() }` references, so
+// Every field is volatile: DSH replaces values with live `{ get() }` references, so
 // runtime code reads config only through resolveConfig(), never a cached snapshot.
 
 import z from '@deepseek-ai/schemastery'
