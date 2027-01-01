@@ -308,11 +308,12 @@ DSH 升级后逐项核对：slot 名和标准 props；`data-composer-input`/`-pl
 
 ```bash
 npm version patch          # 修改 version、提交并打 vX.Y.Z tag；预发布用 npm version prerelease --preid rc
-npm publish                # 本地发布，prepublishOnly 会先跑 npm test；预发布加 --tag next
 git push --follow-tags
 ```
 
-先 publish 再 push：发布失败时 tag 不会推出去。npm 在本地发布，需要 `npm login` 和 2FA。推送 `v*` tag 会触发 `.github/workflows/release.yml`：校验 tag 与 `package.json` 版本一致 → `npm run deps:ci` + `npm test` → `gh release create`（附上 `npm pack` 产物，自动生成 release notes）；带 `-` 后缀的版本标为 prerelease。
+推送 `v*` tag 会触发 `.github/workflows/release.yml`：校验 tag 与 `package.json` 版本一致 → `npm run deps:ci` + `npm test` → `npm publish`（GitHub Actions OIDC Trusted Publishing，无长期 token，自动生成 provenance）→ `gh release create`（附上 `npm pack` 产物，自动生成 release notes）。带 `-` 后缀的版本用 `--tag next` 发布，并在 GitHub 标为 prerelease。
+
+npmjs.com 上该包的 Trusted publishing 需配置为 GitHub Actions：仓库 `keliwang/dsh-followup-prompt`、工作流文件名 `release.yml`、环境留空，并勾选允许 `npm publish`。本地手动发布仍可用 `npm publish`（需要 `npm login` 和 2FA）。
 
 CI 里没有 Harness，`deps:ci` 从 npm 安装 peer。`dsh-llm` 固定为与基线一致的 `0.4.0-rc.1`，`schemastery` 固定为同一安装包里的 `3.21.0`。升级基线时要同步修改。
 

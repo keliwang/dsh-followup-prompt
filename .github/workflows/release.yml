@@ -1,6 +1,7 @@
-# npm is published locally (`npm version patch && npm publish && git push --follow-tags`).
-# Pushing the vX.Y.Z tag then creates the matching GitHub release with the packed tarball.
-# A tag with a `-` suffix (v0.2.0-rc.1) is marked as a prerelease.
+# Pushing a `v*` tag publishes the npm package through Trusted Publishing (GitHub
+# Actions OIDC) and then creates the matching GitHub release with the packed tarball.
+# A tag with a `-` suffix (v0.2.0-rc.1) is published under the `next` dist-tag and
+# marked as a prerelease on GitHub.
 
 name: Release
 
@@ -10,6 +11,7 @@ on:
 
 permissions:
   contents: write # gh release create
+  id-token: write # npm Trusted Publishing (OIDC)
 
 jobs:
   release:
@@ -19,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # never cache in release builds
+      # Node 24 may ship an npm older than Trusted Publishing requires (11.5.1).
+      - run: npm install -g npm@^11.21.0
       # pnpm is only needed by the pack test.
       - run: npm install -g pnpm
 
@@ -27,6 +33,14 @@ jobs:
 
       - run: npm run deps:ci
       - run: npm test
+
+      - name: Publish to npm
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            npm publish --tag next
+          else
+            npm publish
+          fi
 
       - name: Create GitHub release
         env:
